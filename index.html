@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Digital ID</title>
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+    
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; user-select: none; -webkit-tap-highlight-color: transparent; }
+        .ios-input { -webkit-appearance: none; border-radius: 10px; border: 1px solid #e5e7eb; padding: 12px; width: 100%; background: #f9fafb; }
+        .safe-top { padding-top: env(safe-area-inset-top); }
+    </style>
+</head>
+<body x-data="appData()" class="bg-white">
+
+    <template x-if="!authenticated">
+        <div class="fixed inset-0 bg-white z-[200] flex flex-col items-center justify-center p-8">
+            <div class="mb-8 text-center">
+                <div class="w-20 h-20 bg-gray-50 rounded-full mx-auto mb-4 flex items-center justify-center border border-gray-100 shadow-sm">
+                    <span class="text-3xl">🔓</span>
+                </div>
+                <h1 class="text-2xl font-bold tracking-tight">Enter Passcode</h1>
+                <p class="text-gray-500 text-sm mt-2">Enter any 4 digits to unlock</p>
+            </div>
+
+            <div class="flex gap-6 mb-12">
+                <template x-for="i in 4">
+                    <div :class="inputPin.length >= i ? 'bg-black scale-110' : 'bg-gray-200'" class="w-4 h-4 rounded-full transition-all duration-200 border border-gray-300"></div>
+                </template>
+            </div>
+
+            <div class="grid grid-cols-3 gap-x-8 gap-y-5">
+                <template x-for="num in [1,2,3,4,5,6,7,8,9]">
+                    <button @click="handleInput(num)" class="w-16 h-16 rounded-full bg-gray-50 text-2xl font-light active:bg-gray-200 flex items-center justify-center" x-text="num"></button>
+                </template>
+                <div class="w-16 h-16"></div>
+                <button @click="handleInput(0)" class="w-16 h-16 rounded-full bg-gray-50 text-2xl font-light active:bg-gray-200 flex items-center justify-center">0</button>
+                <button @click="inputPin = ''" class="w-16 h-16 text-xs font-bold text-gray-400 uppercase">Clear</button>
+            </div>
+        </div>
+    </template>
+
+    <div x-show="authenticated" class="min-h-screen flex flex-col">
+        <div class="safe-top bg-white border-b border-gray-100 px-5 py-4 flex items-center justify-between sticky top-0 z-50">
+            <span class="text-xl font-extrabold tracking-tight italic text-gray-900" @click="showAdmin = true">Digital ID</span>
+            <div @click="showAdmin = true" class="bg-gray-100 px-3 py-1 rounded-full active:opacity-50 transition-opacity">
+                <span class="text-sm font-semibold text-gray-700">Hi <span x-text="details.firstName">Max</span></span>
+            </div>
+        </div>
+
+        <div class="bg-[#DE3424] px-6 py-8">
+            <div class="text-white font-black text-3xl italic tracking-tighter">vicroads</div>
+        </div>
+
+        <div class="p-4">
+            <div class="bg-white border border-gray-200 rounded-2xl shadow-xl overflow-hidden">
+                <div class="p-5 flex gap-5">
+                    <div class="w-32 h-44 bg-gray-50 rounded-lg overflow-hidden border border-gray-100">
+                        <img :src="details.photo" class="w-full h-full object-cover">
+                    </div>
+                    <div class="flex-1 space-y-3">
+                        <div>
+                            <p class="text-[9px] text-gray-400 font-black uppercase tracking-widest">Full Name</p>
+                            <p class="text-base font-bold uppercase text-gray-800 leading-tight" x-text="details.firstName + ' ' + details.lastName"></p>
+                        </div>
+                        <div>
+                            <p class="text-[9px] text-gray-400 font-black uppercase tracking-widest">Address</p>
+                            <p class="text-[10px] font-semibold text-gray-600 leading-tight" x-text="details.address"></p>
+                        </div>
+                        <div class="flex justify-between">
+                            <div>
+                                <p class="text-[9px] text-gray-400 font-black uppercase tracking-widest">DOB</p>
+                                <p class="text-xs font-bold" x-text="details.dob"></p>
+                            </div>
+                            <div>
+                                <p class="text-[9px] text-gray-400 font-black uppercase tracking-widest">Expiry</p>
+                                <p class="text-xs font-bold text-red-600" x-text="details.expiry"></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="px-5 py-4 bg-gray-50/50 border-t border-gray-100 flex justify-between items-center">
+                    <div>
+                        <p class="text-[9px] text-gray-400 font-black uppercase tracking-widest">Permit No.</p>
+                        <p class="text-sm font-mono font-bold text-gray-700" x-text="details.permitNum"></p>
+                    </div>
+                    <img :src="details.signature" class="h-10 w-24 object-contain grayscale contrast-125">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div x-show="showAdmin" class="fixed inset-0 bg-black/60 z-[300] flex items-end">
+        <div class="bg-white w-full rounded-t-3xl p-6 pb-12 max-h-[85vh] overflow-y-auto shadow-2xl">
+            <div class="flex justify-between items-center mb-8">
+                <h2 class="text-2xl font-bold">Edit Details</h2>
+                <button @click="saveAndClose" class="bg-blue-600 text-white px-6 py-2 rounded-full font-bold shadow-lg shadow-blue-200">Done</button>
+            </div>
+            
+            <div class="space-y-5">
+                <div class="grid grid-cols-2 gap-4">
+                    <div><label class="text-[10px] font-bold text-gray-400 uppercase ml-1">First Name</label><input type="text" x-model="details.firstName" class="ios-input"></div>
+                    <div><label class="text-[10px] font-bold text-gray-400 uppercase ml-1">Last Name</label><input type="text" x-model="details.lastName" class="ios-input"></div>
+                </div>
+                <div><label class="text-[10px] font-bold text-gray-400 uppercase ml-1">Permit Number</label><input type="text" x-model="details.permitNum" class="ios-input"></div>
+                <div><label class="text-[10px] font-bold text-gray-400 uppercase ml-1">Address</label><textarea x-model="details.address" class="ios-input"></textarea></div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div><label class="text-[10px] font-bold text-gray-400 uppercase ml-1">DOB</label><input type="text" x-model="details.dob" class="ios-input"></div>
+                    <div><label class="text-[10px] font-bold text-gray-400 uppercase ml-1">Expiry Date</label><input type="text" x-model="details.expiry" class="ios-input"></div>
+                </div>
+                <div><label class="text-[10px] font-bold text-gray-400 uppercase ml-1">Photo URL</label><input type="text" x-model="details.photo" class="ios-input"></div>
+                <div><label class="text-[10px] font-bold text-gray-400 uppercase ml-1">Signature URL</label><input type="text" x-model="details.signature" class="ios-input"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function appData() {
+            return {
+                authenticated: false,
+                inputPin: '',
+                showAdmin: false,
+                details: JSON.parse(localStorage.getItem('id_data')) || {
+                    firstName: 'MAX',
+                    lastName: 'EXAMPLE',
+                    dob: '01 JAN 1995',
+                    address: '123 SWANSTON ST, MELBOURNE VIC 3000',
+                    expiry: '24 JUL 2028',
+                    permitNum: '123 456 789',
+                    photo: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400',
+                    signature: 'https://upload.wikimedia.org/wikipedia/commons/f/f8/John_Hancock_signature.svg'
+                },
+                handleInput(num) {
+                    if (this.inputPin.length < 4) {
+                        this.inputPin += num;
+                        // AS SOON AS 4 DIGITS ARE ENTERED, UNLOCK (ANY PIN)
+                        if (this.inputPin.length === 4) {
+                            setTimeout(() => { 
+                                this.authenticated = true; 
+                                this.inputPin = ''; 
+                            }, 200);
+                        }
+                    }
+                },
+                saveAndClose() {
+                    localStorage.setItem('id_data', JSON.stringify(this.details));
+                    this.showAdmin = false;
+                }
+            }
+        }
+    </script>
+</body>
+</html>
